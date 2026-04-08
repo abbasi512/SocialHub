@@ -1,0 +1,176 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║                      HOW FRIENDSHIP WORKS IN SOCIALHUB                     ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ STEP 1: USER A WANTS TO ADD USER B AS FRIEND                               │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+  User A                          Database                          User B
+  ┌────────┐                                                      ┌────────┐
+  │        │  "Send Friend Request"                              │        │
+  │ User A │────────────────────────→ FriendRequest Created      │ User B │
+  │        │                          {                           │        │
+  └────────┘                            senderId: "A"             └────────┘
+                                       receiverId: "B"
+                                       status: "pending"
+                                       }
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ STEP 2: USER B SEES PENDING REQUEST                                        │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+  User A                          Database                          User B
+  ┌────────┐                                                      ┌────────┐
+  │        │                      FriendRequest                  │        │
+  │ User A │◄─────────────────── {                              │ User B │
+  │        │                       senderId: "A"   (PENDING)     │ ✓ Sees │
+  └────────┘                       receiverId: "B"   Request     └────────┘
+                                   status: "pending"
+                                   }
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ STEP 3: USER B ACCEPTS REQUEST                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+  User A                          Database                          User B
+  ┌────────┐                                                      ┌────────┐
+  │        │                    FriendRequest Updated            │        │
+  │ User A │◄─────────────────── {                              │ User B │
+  │ ← Now  │                      senderId: "A"                  │ Clicks │
+  │Becomes │                      receiverId: "B"  (ACCEPTED)    │Accept ─→
+  │Friend  │                      status: "accepted"             │        │
+  └────────┘                      }                              └────────┘
+
+              User.friends list updated:
+              User A → [User B]
+              User B → [User A]
+
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ FINAL RESULT: USER A AND USER B ARE NOW FRIENDS                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+  ┌────────┐                                                      ┌────────┐
+  │        │                                                      │        │
+  │ User A │◄─────────────────── FRIENDS ─────────────────────→ │ User B │
+  │        │                                                      │        │
+  └────────┘                                                      └────────┘
+
+  Both users appear in each other's friend list
+  FriendRequest status = "accepted"
+
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║                         FRIENDSHIP STATES                                  ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+┌──────────────────┐      ┌──────────────────┐      ┌──────────────────┐
+│   NOT CONNECTED  │      │  PENDING REQUEST │      │     FRIENDS      │
+├──────────────────┤      ├──────────────────┤      ├──────────────────┤
+│                  │      │                  │      │                  │
+│ No FriendRequest │      │ FriendRequest    │      │ FriendRequest    │
+│ No common        │      │ status =         │      │ status =         │
+│ friend list      │      │ "pending"        │      │ "accepted"       │
+│                  │      │                  │      │                  │
+│ Button:          │      │ Button:          │      │ Both in each     │
+│ "ADD FRIEND"     │      │ "REQUEST SENT"   │      │ other's friends  │
+│                  │      │ (disabled)       │      │ list             │
+└──────────────────┘      └──────────────────┘      │ Button: "FRIENDS"│
+                                                    │                  │
+                                                    └──────────────────┘
+
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║                         API ENDPOINTS                                      ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+1. SEND FRIEND REQUEST
+   POST /api/friend-requests
+   Body: { "receiverId": "otherUserId" }
+   
+   Creates new FriendRequest with status "pending"
+
+2. GET PENDING REQUESTS
+   GET /api/friend-requests
+   
+   Returns all friend requests where current user is receiver
+   and status = "pending"
+
+3. ACCEPT / REJECT REQUEST
+   POST /api/friend-requests/{id}
+   Body: { "action": "accept" } or { "action": "reject" }
+   
+   If accept:
+   - Updates status to "accepted"
+   - Adds both users to each other's friends list
+   
+   If reject:
+   - Updates status to "rejected"
+   - No friendship created
+
+4. VIEW PROFILE
+   GET /api/users/{username}
+   
+   Returns:
+   - User info
+   - isFriend: true/false (if accepted request exists)
+   - hasRequestSent: true/false (if pending request exists)
+
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║                    FRIENDSHIP MODEL IN DATABASE                            ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+FriendRequest Table
+┌────────────────┬──────────────────┬──────────────────┬─────────────┐
+│ id             │ senderId         │ receiverId       │ status      │
+├────────────────┼──────────────────┼──────────────────┼─────────────┤
+│ req_abc123     │ user_A_id        │ user_B_id        │ "pending"   │
+│ req_def456     │ user_C_id        │ user_A_id        │ "accepted"  │
+│ req_ghi789     │ user_B_id        │ user_D_id        │ "rejected"  │
+└────────────────┴──────────────────┴──────────────────┴─────────────┘
+
+User Table - Friends Relationship
+┌──────────────┬────────────────────────────┐
+│ id           │ friends (User array)       │
+├──────────────┼────────────────────────────┤
+│ user_A_id    │ [user_B_id, user_C_id]     │  (only accepted)
+│ user_B_id    │ [user_A_id, user_D_id]     │  (only accepted)
+│ user_C_id    │ [user_A_id]                │  (only accepted)
+│ user_D_id    │ [user_B_id]                │  (only accepted)
+└──────────────┴────────────────────────────┘
+
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║                         KEY CONCEPTS                                       ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+✓ FriendRequest = The REQUEST/INVITATION
+  - Tracks who sent it, who received it
+  - Has 3 statuses: pending, accepted, rejected
+
+✓ User.friends = The ACTUAL FRIENDSHIP
+  - Both users must be added to each other's list
+  - Only happens when request is accepted
+  - Makes friendship appear in both user profiles
+
+✓ Bidirectional = BOTH WAYS
+  - User A → User B friendship
+  - User B → User A friendship
+  - Creates symmetric relationship
+
+✓ Status = THE KEY
+  - pending = waiting for response
+  - accepted = they are friends
+  - rejected = request was declined
+
+
+Ready to use! Just make sure to:
+1. Clear browser cookies ✓
+2. Set DATABASE_URL in .env.local ✓
+3. Run "pnpm install && pnpm dev" ✓
+4. Sign up and test! ✓

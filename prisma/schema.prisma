@@ -1,0 +1,146 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  username  String     @unique
+  password  String
+  name      String?
+  bio       String?
+  avatar    String?    // Cloudinary URL
+  coverImage String?   // Cloudinary URL
+  
+  // Relations
+  posts          Post[]
+  comments       Comment[]
+  likes          Like[]
+  sentMessages   Message[]    @relation("SentMessages")
+  receivedMessages Message[]  @relation("ReceivedMessages")
+  notifications  Notification[]
+  sentFriendRequests   FriendRequest[] @relation("Sender")
+  receivedFriendRequests FriendRequest[] @relation("Receiver")
+  friends        User[]       @relation("Friends")
+  friendOf       User[]       @relation("Friends")
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Post {
+  id        String     @id @default(cuid())
+  content   String
+  imageUrl  String?    // Cloudinary URL
+  videoUrl  String?    // Cloudinary URL
+  
+  authorId  String
+  author    User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  
+  comments  Comment[]
+  likes     Like[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@index([authorId])
+}
+
+model Comment {
+  id        String     @id @default(cuid())
+  content   String
+  
+  postId    String
+  post      Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  
+  authorId  String
+  author    User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  
+  likes     Like[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@index([postId])
+  @@index([authorId])
+}
+
+model Like {
+  id        String     @id @default(cuid())
+  
+  postId    String?
+  post      Post?      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  
+  commentId String?
+  comment   Comment?   @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  
+  @@unique([userId, postId])
+  @@unique([userId, commentId])
+  @@index([userId])
+}
+
+model FriendRequest {
+  id        String     @id @default(cuid())
+  status    String     @default("pending") // pending, accepted, rejected
+  
+  senderId  String
+  sender    User       @relation("Sender", fields: [senderId], references: [id], onDelete: Cascade)
+  
+  receiverId String
+  receiver  User       @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([senderId, receiverId])
+  @@index([senderId])
+  @@index([receiverId])
+}
+
+model Message {
+  id        String     @id @default(cuid())
+  content   String
+  
+  senderId  String
+  sender    User       @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  
+  receiverId String
+  receiver  User       @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  
+  isRead    Boolean    @default(false)
+  
+  createdAt DateTime @default(now())
+  
+  @@index([senderId])
+  @@index([receiverId])
+}
+
+model Notification {
+  id        String     @id @default(cuid())
+  type      String     // "like", "comment", "friend_request", "message"
+  content   String
+  
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  relatedUserId String?  // User who triggered the notification
+  
+  isRead    Boolean    @default(false)
+  
+  createdAt DateTime @default(now())
+  
+  @@index([userId])
+}
